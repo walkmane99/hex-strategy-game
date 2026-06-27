@@ -47,6 +47,7 @@ import HexOverlayView from '@/components/battle/HexOverlayView';
 import GameEngineView from '@/components/battle/GameEngineView';
 import ReservePanel from '@/components/battle/ReservePanel';
 import MissionStartOverlay from '@/components/battle/MissionStartOverlay';
+import BattleFXLayer from '@/components/battle/BattleFXLayer';
 import { C, MONO, DISPLAY } from '@/constants/theme';
 import { UNIT_BASE_STATS, UNIT_NAMES_JA } from '@/constants/unitStats';
 import { MapCell, OffsetCoord, TerrainType } from '@/types/map';
@@ -565,6 +566,7 @@ export default function TacticsScreen() {
               onMoveComplete={handleMoveComplete}
               onAttackEnemy={handleAttackEnemy}
             />
+            <BattleFXLayer mapWidth={mapWidth} />
             {showMissionStart && (
               <MissionStartOverlay
                 accent={C.amber}
