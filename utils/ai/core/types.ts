@@ -58,6 +58,9 @@ export interface ScoreWeights {
   multipleRangeBonus: number;
   lowHpRetreatBonus: number;
   sniperNonDetectedBonus: number;
+  advancingWoundedPenaltyLow: number;
+  advancingWoundedPenaltyMed: number;
+  assassinInRangePenalty: number;
   // Group tactics (Phase 6)
   pincerBonus: number;
   formationBonus: number;
@@ -85,8 +88,11 @@ export interface ScoreWeights {
   archerTooClosePenalty: number;
   archerTooFarPenalty: number;
   engineerScoutPositionBonus: number;
+  engineerScoutHighlandBonus: number;
+  engineerScoutDefaultBonus: number;
   berserkerRageBonus: number;
   illusionistConcealmentBonus: number;
+  illusionistDecoyOverlapIncrement: number;
   // Mission adjust (Phase 8a)
   lowHpEnemyBonus: number;
   keyUnitAttackBonus: number;
@@ -94,6 +100,7 @@ export interface ScoreWeights {
   escapeApproachBonus: number;
   escapeBlockBonus: number;
   escapeTankerHoldBonus: number;
+  escapeApproachDecayPerHex: number;
   defensiveSafetyMultiplier: number;
   attackerAdvancePenalty: number;
   healerRearBonus: number;
@@ -145,6 +152,7 @@ export interface UnitAction {
   unitId: string;
   type: AIActionType;
   destination?: OffsetCoord;
+  targetTile?: OffsetCoord;
   targetUnit?: Unit;
   itemId?: string;
   skillId?: string;

@@ -2,6 +2,7 @@ import { ActionCandidate, AIContext } from '../core/types';
 import { offsetDistance, offsetToCube } from '@/utils/hexMath';
 import { ATTACK_RANGE_BY_TYPE } from '../data/scoreWeights';
 import { getSightRange } from '../perception/visibilityMap';
+import { AI_THRESHOLDS } from '@/data/balance';
 
 export function safetyScoreEvaluator(
   candidate: ActionCandidate,
@@ -48,15 +49,15 @@ export function safetyScoreEvaluator(
 
   const isAdvancing = minDistFromDest < minDistFromCurrent;
   if (isAdvancing) {
-    if (hpRatio < 0.3) {
-      score -= 50;
-    } else if (hpRatio < 0.7) {
-      score -= 20;
+    if (hpRatio < AI_THRESHOLDS.advancingWoundedLowHpRatio) {
+      score += weights.advancingWoundedPenaltyLow;
+    } else if (hpRatio < AI_THRESHOLDS.advancingWoundedMedHpRatio) {
+      score += weights.advancingWoundedPenaltyMed;
     }
   }
 
   // Assassin in range penalty
-  if (assassinThreat) score -= 25;
+  if (assassinThreat) score += weights.assassinInRangePenalty;
 
   // Sniper non-detected bonus: reward moving to tiles outside all player snipers' sight
   const snipers = visibleEnemyUnits.filter(e => e.type === 'sniper');

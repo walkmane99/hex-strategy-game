@@ -37,7 +37,9 @@ export function getAffinityMultiplier(affinity: AffinityResult): number {
 
 /**
  * ダメージ計算
- * ダメージ = max(0, (攻撃力 × 相性 × rand(0.1~1.0) - (防御力 + 地形ボーナス)) × 10)
+ * ダメージ = max(0, round(
+ *   (攻撃力_実効 × rand(0.5~1.0) - (防御力_実効 × DEFENSE_FACTOR + 地形ボーナス × TERRAIN_FACTOR)) × scale
+ * ))
  * 補給線切断時: 攻撃側 -30%、防御側 -20%
  */
 export function calculateDamage(
@@ -56,7 +58,10 @@ export function calculateDamage(
 
   const terrainDefense = TC[defenderTerrain].defenseBonus;
   const effectiveAttack = (attacker.stats.attack + attackerAuraBonus) * affinityMult * atkSupplyMult;
-  const effectiveDefense = defender.stats.defense * defSupplyMult + defenderAuraBonus + terrainDefense;
+  const baseDefense = defender.stats.defense * defSupplyMult + defenderAuraBonus;
+  const effectiveDefense =
+    baseDefense * COMBAT_CONFIG.DEFENSE_FACTOR +
+    terrainDefense * COMBAT_CONFIG.TERRAIN_FACTOR;
 
   const rawDamage = (effectiveAttack * random - effectiveDefense) * COMBAT_CONFIG.DAMAGE_MULTIPLIER;
   const damage = Math.max(COMBAT_CONFIG.MIN_DAMAGE, Math.round(rawDamage));

@@ -18,6 +18,7 @@ import TacBracket from '@/components/ui/TacBracket';
 import TacHeader from '@/components/ui/TacHeader';
 import TacBtn from '@/components/ui/TacBtn';
 import { C, MONO, DISPLAY } from '@/constants/theme';
+import { GAME_CONFIG } from '@/data/balance';
 
 const ITEM_ID_TO_TYPE: Record<string, ItemType> = {
   'IT-01': 'flare',
@@ -43,7 +44,7 @@ const ITEMS = [
 
 type Item = typeof ITEMS[number];
 
-const MAX_ITEMS = 2;
+const MAX_ITEMS = GAME_CONFIG.items.maxPerTeam;
 
 const LoadoutCard = React.memo(function LoadoutCard({ item }: { item: Item }) {
   return (

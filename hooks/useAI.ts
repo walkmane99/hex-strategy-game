@@ -6,14 +6,16 @@ import {
   enemyUnitSelectors,
   moveUnit,
   resetTurnFlags,
-  activateSkill,
   tickCooldowns,
   substituteEnemy,
   updateSupplyStatuses,
+  setUnitVisible,
 } from '@/store/slices/unitSlice';
 import { endEnemyTurn } from '@/store/slices/gameSlice';
-import { addLog, setAnimating, consumeItem, executeSubstitution, resetSubstitutionFlag } from '@/store/slices/battleSlice';
+import { addLog, setAnimating, executeSubstitution, resetSubstitutionFlag } from '@/store/slices/battleSlice';
 import { performAttack } from '@/utils/battle/performAttack';
+import { performItemUse } from '@/utils/battle/performItemUse';
+import { performSkillActivate } from '@/utils/battle/performSkillActivate';
 import { updateGridCell } from '@/utils/ai';
 import { computeSupplyStatuses } from '@/utils/ai/perception/supplyLineStatus';
 import { executeAITurn } from '@/utils/ai/core/AIController';
@@ -98,6 +100,10 @@ export function useAI(gridRef: MutableRefObject<MapCell[][]>): {
           const targetCell = gridRef.current[freshTarget.position.row]?.[freshTarget.position.col];
           const terrain = targetCell?.terrain ?? 'plain';
           const result = performAttack(unit, freshTarget, terrain, 'player', dispatch);
+          // 攻撃したことでプレイヤーに位置が発覚
+          if (!unit.isVisible) {
+            dispatch(setUnitVisible({ id: unit.id, visible: true }));
+          }
           dispatch(addLog({
             turn: currentTurn,
             action: { type: 'attack', unitId: unit.id, targetId: freshTarget.id },
@@ -108,7 +114,22 @@ export function useAI(gridRef: MutableRefObject<MapCell[][]>): {
           await wait(ATTACK_DELAY);
 
         } else if (action.type === 'useItem' && action.itemId) {
-          dispatch(consumeItem({ team: 'enemy', itemId: action.itemId as ItemType }));
+          const freshState = store.getState();
+          const unit = enemyUnitSelectors.selectById(freshState, action.unitId);
+          if (!unit || unit.isDead) continue;
+
+          const playerUnitsForItem = playerUnitSelectors.selectAll(freshState).filter(u => !u.isDead);
+          performItemUse({
+            user: unit,
+            userSide: 'enemy',
+            itemType: action.itemId as ItemType,
+            targetUnit: action.targetUnit,
+            targetSide: action.targetUnit ? 'enemy' : undefined,
+            targetPos: action.targetTile,
+            opponentUnits: playerUnitsForItem.map(u => ({ unit: u, side: 'player' as const })),
+            turn: currentTurn,
+            dispatch,
+          });
           dispatch(addLog({
             turn: currentTurn,
             action: { type: 'use_item', unitId: action.unitId, itemType: action.itemId },
@@ -117,11 +138,11 @@ export function useAI(gridRef: MutableRefObject<MapCell[][]>): {
           }));
 
         } else if (action.type === 'useSkill' && action.skillId) {
-          dispatch(activateSkill({
-            unitId: action.unitId,
-            skillId: action.skillId as SpecialSkillType,
-            side: 'enemy',
-          }));
+          const freshState = store.getState();
+          const unit = enemyUnitSelectors.selectById(freshState, action.unitId);
+          if (!unit || unit.isDead) continue;
+
+          performSkillActivate(unit, 'enemy', action.skillId as SpecialSkillType, dispatch);
           dispatch(addLog({
             turn: currentTurn,
             action: { type: 'use_item', unitId: action.unitId, itemType: action.skillId },

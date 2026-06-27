@@ -67,9 +67,11 @@ export default function GameEngineView({
   const scaleRef = useRef(scale);
   const onMoveCompleteRef = useRef(onMoveComplete);
   const onAttackEnemyRef = useRef(onAttackEnemy);
+  const showSupplyLineRef = useRef(showSupplyLine);
 
   useEffect(() => { playerUnitsRef.current = playerUnits; }, [playerUnits]);
   useEffect(() => { enemyUnitsRef.current = enemyUnits; }, [enemyUnits]);
+  useEffect(() => { showSupplyLineRef.current = showSupplyLine; }, [showSupplyLine]);
   useEffect(() => { selectedUnitIdRef.current = selectedUnitId; }, [selectedUnitId]);
   useEffect(() => { reachableCellsRef.current = reachableCells; }, [reachableCells]);
   useEffect(() => { attackableEnemyIdsRef.current = attackableEnemyIds; }, [attackableEnemyIds]);
@@ -89,6 +91,7 @@ export default function GameEngineView({
     const entities: Record<string, unknown> = {};
     for (const unit of [...pUnits, ...eUnits]) {
       if (unit.isDead) continue;
+      if (unit.side === 'enemy' && !unit.isVisible) continue;
       const svgPos = offsetToPixelSVG(unit.position.col, unit.position.row);
       const entity: UnitEntity = {
         unitId: unit.id,
@@ -141,13 +144,44 @@ export default function GameEngineView({
   }, [selectedUnitId]);
 
   // Update unitData + pixel positions when Redux units change (handles AI moves too).
+  // Also handles enemy visibility: adds entity when revealed, removes when hidden.
   // Skip during player-triggered animation to avoid disrupting the movement.
   useEffect(() => {
     if (!engineRef.current || isAnimatingRef.current) return;
     const sc = scaleRef.current;
+    const ts = TOKEN_SIZE_SVG * sc;
     const updated: Record<string, unknown> = { ...entitiesRef.current };
+
     for (const unit of [...playerUnits, ...enemyUnits]) {
       const existing = updated[unit.id] as UnitEntity | undefined;
+
+      if (unit.side === 'enemy') {
+        if (!unit.isVisible || unit.isDead) {
+          // Remove from render when hidden or dead
+          if (existing) delete updated[unit.id];
+          continue;
+        }
+        if (!existing) {
+          // Enemy just became visible — create entity
+          const svgPos = offsetToPixelSVG(unit.position.col, unit.position.row);
+          updated[unit.id] = {
+            unitId: unit.id,
+            unitData: unit,
+            isSelected: unit.id === selectedUnitIdRef.current,
+            pixelX: svgPos.x * sc,
+            pixelY: svgPos.y * sc,
+            tokenSize: ts,
+            movePath: [],
+            pathIndex: 0,
+            pathProgress: 0,
+            pathSegmentPixels: [],
+            showSupplyLine: showSupplyLineRef.current,
+            renderer: UnitToken,
+          } as UnitEntity;
+          continue;
+        }
+      }
+
       if (existing) {
         const svgPos = offsetToPixelSVG(unit.position.col, unit.position.row);
         updated[unit.id] = {
@@ -158,6 +192,7 @@ export default function GameEngineView({
         };
       }
     }
+
     entitiesRef.current = updated;
     engineRef.current.swap(updated);
   }, [playerUnits, enemyUnits]);

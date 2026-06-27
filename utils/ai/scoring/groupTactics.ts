@@ -1,5 +1,6 @@
 import { ActionCandidate, AIContext } from '../core/types';
 import { offsetDistance, offsetToCube } from '@/utils/hexMath';
+import { AI_THRESHOLDS } from '@/data/balance';
 
 export function groupTacticsEvaluator(
   candidate: ActionCandidate,
@@ -16,13 +17,12 @@ export function groupTacticsEvaluator(
     const target = candidate.targetUnit;
 
     // 挟み撃ち: 敵から見て味方が反対側 (+pincerBonus)
-    // ベクトルの内積が負 = 逆方向 → 挟み撃ち成立
     const actorCube = offsetToCube(actingUnit.position);
     const targetCube = offsetToCube(target.position);
     const va = { q: actorCube.q - targetCube.q, r: actorCube.r - targetCube.r };
 
     const hasPincerAlly = others.some(ally => {
-      if (offsetDistance(ally.position, target.position) > 2) return false;
+      if (offsetDistance(ally.position, target.position) > AI_THRESHOLDS.pincerMaxDistanceToEnemy) return false;
       const allyCube = offsetToCube(ally.position);
       const vb = { q: allyCube.q - targetCube.q, r: allyCube.r - targetCube.r };
       return va.q * vb.q + va.r * vb.r < 0;
@@ -30,7 +30,6 @@ export function groupTacticsEvaluator(
     if (hasPincerAlly) score += weights.pincerBonus;
 
     // 集中攻撃: tentativePlan で他ユニットが同じ敵を攻撃する (+concentratedAttackBonus)
-    // Layer 1 では tentativePlan が undefined なので常に 0
     if (tentativePlan) {
       const alsoAttacking = [...tentativePlan.values()].some(
         c => c.type === 'attack' &&
@@ -53,8 +52,10 @@ export function groupTacticsEvaluator(
         (min, a) => Math.min(min, offsetDistance(dest, a.position)),
         Infinity,
       );
-      if (minAllyDist >= 2 && minAllyDist <= 3) score += weights.formationBonus;
-      if (minAllyDist >= 4) score += weights.isolationPenalty;
+      if (minAllyDist >= AI_THRESHOLDS.formationMinDistance && minAllyDist <= AI_THRESHOLDS.formationMaxDistance) {
+        score += weights.formationBonus;
+      }
+      if (minAllyDist >= AI_THRESHOLDS.isolationMinDistance) score += weights.isolationPenalty;
     }
 
     if (visibleEnemyUnits.length > 0) {
@@ -63,8 +64,7 @@ export function groupTacticsEvaluator(
         Infinity,
       );
 
-      // 前衛・後衛配置 (簡略化版)
-      // タンカー: 全非タンカー味方より敵に近い位置で +vanguardBonus
+      // 前衛・後衛配置: タンカーが全非タンカー味方より敵に近い位置で +vanguardBonus
       if (actingUnit.type === 'tanker' && others.length > 0) {
         const allOthersMinDist = others.reduce(
           (min, a) =>
@@ -80,7 +80,7 @@ export function groupTacticsEvaluator(
         if (minEnemyDistFromDest <= allOthersMinDist) score += weights.vanguardBonus;
       }
 
-      // アタッカー/バーサーカー: 任意のタンカーが移動先より敵に近い → +vanguardBonus
+      // アタッカー/バーサーカー: タンカーが移動先より敵に近い → +vanguardBonus
       if (actingUnit.type === 'attacker' || actingUnit.type === 'berserker') {
         const tankerAlly = others.find(a => a.type === 'tanker');
         if (tankerAlly) {
@@ -92,8 +92,8 @@ export function groupTacticsEvaluator(
         }
       }
 
-      // 低HP味方の守護: HP<40% の味方と敵の間に立つ (+lowHpProtectionBonus)
-      const lowHPAlly = others.find(a => a.currentHP / a.stats.maxHP < 0.4);
+      // 低HP味方の守護: HP<lowHpProtectionHpRatio の味方と敵の間に立つ
+      const lowHPAlly = others.find(a => a.currentHP / a.stats.maxHP < AI_THRESHOLDS.lowHpProtectionHpRatio);
       if (lowHPAlly) {
         const allyMinEnemyDist = visibleEnemyUnits.reduce(
           (min, e) => Math.min(min, offsetDistance(lowHPAlly.position, e.position)),
@@ -101,7 +101,7 @@ export function groupTacticsEvaluator(
         );
         const isProtecting =
           minEnemyDistFromDest < allyMinEnemyDist &&
-          offsetDistance(dest, lowHPAlly.position) <= 2;
+          offsetDistance(dest, lowHPAlly.position) <= AI_THRESHOLDS.lowHpProtectionRange;
         if (isProtecting) score += weights.lowHpProtectionBonus;
       }
     }

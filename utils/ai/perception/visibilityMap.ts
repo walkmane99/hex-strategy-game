@@ -9,6 +9,7 @@ import {
   offsetDistance,
 } from '@/utils/hexMath';
 import { SCOUT_CONFIG, COMBAT_CONFIG } from '@/constants/gameConfig';
+import { SCOUTING } from '@/data/balance';
 
 export function posKey(pos: OffsetCoord): string {
   const c = offsetToCube(pos);
@@ -59,14 +60,12 @@ export function updateVisibilityMap(
   const current = buildVisibilityMap(units, grid);
   const updated: VisibilityMap = new Map(prev);
 
-  // Demote 'visible' → 'fog' for cells no longer in sight
   for (const [key, state] of prev) {
     if (state === 'visible' && !current.has(key)) {
       updated.set(key, 'fog');
     }
   }
 
-  // Promote (or add) cells now in sight
   for (const [key] of current) {
     updated.set(key, 'visible');
   }
@@ -74,16 +73,15 @@ export function updateVisibilityMap(
   return updated;
 }
 
-// Terrain that conceals assassins (10% base discovery rate)
-const ASSASSIN_CONCEAL_TERRAIN: ReadonlySet<TerrainType> = new Set([
-  'forest', 'building', 'highland', 'rubble',
-]);
-const ASSASSIN_DISCOVERY_MIN = 0.05;
-const ASSASSIN_DISCOVERY_MAX = 0.65;
+const ASSASSIN_CONCEAL_TERRAIN: ReadonlySet<TerrainType> = new Set(
+  Object.entries(SCOUTING.assassinDetection.terrainBase)
+    .filter(([, v]) => v === SCOUTING.assassinDetection.terrainBase.forest)
+    .map(([k]) => k as TerrainType),
+);
 
 /**
  * Assassin-specific visibility check using the 3-factor discovery formula.
- * discoveryProb = terrainBase + scoutUnitBonus + distanceBonus (clamped 5%–65%)
+ * discoveryProb = terrainBase + scoutUnitBonus + distanceBonus (clamped min–max)
  * Exported for testing.
  */
 export function isAssassinVisible(
@@ -92,9 +90,14 @@ export function isAssassinVisible(
   grid: MapCell[][],
   rng: () => number = Math.random,
 ): boolean {
+  const { terrainBase, scouterModifier, distanceModifier, clampMin, clampMax } =
+    SCOUTING.assassinDetection;
+
   const targetCell = grid[target.position.row]?.[target.position.col];
   const terrain = targetCell?.terrain ?? 'plain';
-  const terrainBase = ASSASSIN_CONCEAL_TERRAIN.has(terrain) ? 0.10 : 0.40;
+  const baseProb = ASSASSIN_CONCEAL_TERRAIN.has(terrain)
+    ? terrainBase.forest
+    : terrainBase.plain;
 
   for (const observer of observers) {
     const range = getSightRange(observer, grid);
@@ -102,17 +105,14 @@ export function isAssassinVisible(
     if (dist > range) continue;
 
     const scoutBonus =
-      observer.type === 'tanker' || observer.type === 'healer' ? -0.05
-      : observer.type === 'seeker' ? 0.10
-      : observer.type === 'assassin' ? 0.15
-      : 0;
+      (scouterModifier as Record<string, number>)[observer.type] ?? 0;
 
-    const distBonus = dist === 1 ? 0.10 : dist === 2 ? 0.05 : 0;
+    const distBonus =
+      dist === 1 ? distanceModifier[1] :
+      dist === 2 ? distanceModifier[2] :
+      0;
 
-    const prob = Math.min(
-      ASSASSIN_DISCOVERY_MAX,
-      Math.max(ASSASSIN_DISCOVERY_MIN, terrainBase + scoutBonus + distBonus),
-    );
+    const prob = Math.min(clampMax, Math.max(clampMin, baseProb + scoutBonus + distBonus));
 
     if (rng() < prob) return true;
   }
@@ -140,7 +140,6 @@ export function isUnitVisible(
     const range = getSightRange(observer, grid);
     if (offsetDistance(observer.position, target.position) > range) continue;
 
-    // Forest reduces detection chance (FOREST_HIDE_CHANCE = 0.4 → 60% detection)
     if (inForest && rng() < COMBAT_CONFIG.FOREST_HIDE_CHANCE) continue;
 
     return true;

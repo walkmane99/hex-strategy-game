@@ -1,5 +1,6 @@
 import { ActionCandidate, AIContext } from '../core/types';
 import { checkAffinity } from '@/utils/combat';
+import { AI_THRESHOLDS } from '@/data/balance';
 
 export function substitutionEvaluator(candidate: ActionCandidate, context: AIContext): number {
   if (candidate.type !== 'substitute') return 0;
@@ -16,8 +17,8 @@ export function substitutionEvaluator(candidate: ActionCandidate, context: AICon
   );
   if (hasAffinityAdvantage) score += weights.affinitySwapBonus;
 
-  // Rule 2: 低HP交代 — acting unit HP < 20%
-  if (actingUnit.currentHP / actingUnit.stats.maxHP < 0.2) {
+  // Rule 2: 低HP交代 — acting unit HP < lowHpRatioForSubstitute
+  if (actingUnit.currentHP / actingUnit.stats.maxHP < AI_THRESHOLDS.lowHpRatioForSubstitute) {
     score += weights.lowHpSubstituteBonus;
   }
 
@@ -30,7 +31,6 @@ export function substitutionEvaluator(candidate: ActionCandidate, context: AICon
   }
 
   // Rule 4: 補給切れ — acting unit has no usable skills AND team inventory is tracked but empty
-  // undefined は未設定扱いで発動しない（空配列のみ「尽きた」と見なす）
   const noSkillsLeft = actingUnit.skills !== undefined &&
     actingUnit.skills.length > 0 &&
     actingUnit.skills.every(
@@ -39,7 +39,7 @@ export function substitutionEvaluator(candidate: ActionCandidate, context: AICon
   const noItemsLeft = teamInventory !== undefined && teamInventory.length === 0;
   if (noSkillsLeft && noItemsLeft) score += weights.supplyCutBonus;
 
-  // Rule 5: 行動消費ペナルティ — always applied (substituting costs this unit's action)
+  // Rule 5: 行動消費ペナルティ — always applied
   score += weights.substitutionActionLossPenalty;
 
   return score;

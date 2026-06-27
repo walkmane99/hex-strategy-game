@@ -59,4 +59,19 @@ export type BattleEvent =
       unitId: string;
       side: 'player' | 'enemy';
       timestamp: number;
+    }
+  | {
+      type: 'item_use';
+      userId: string;
+      itemType: string;
+      targetId?: string;
+      timestamp: number;
+    }
+  | {
+      type: 'skill_use';
+      userId: string;
+      skillId: string;
+      targetId?: string;
+      healAmount?: number;
+      timestamp: number;
     };

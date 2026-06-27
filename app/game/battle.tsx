@@ -117,7 +117,7 @@ function makeUnit(
     stats,
     currentHP: hpOverride ?? stats.maxHP,
     position,
-    isVisible: true,
+    isVisible: side === 'player',
     hasActed: false,
     isDead: false,
   };
@@ -531,64 +531,62 @@ export default function TacticsScreen() {
         </View>
       </View>
 
-      {/* Map area (3-layer stack) */}
-      <View style={[styles.mapWrap, { paddingHorizontal: 8 }]}>
-        <View style={{ width: mapWidth, height: mapHeight, overflow: 'hidden' }}>
-          <HexMapView
-            width={mapWidth}
-            showFog={true}
-            showThreat={false}
-            accent={C.amber}
-            preset="都市部 / URBAN"
-            showUnits={false}
-            showOverlays={false}
-            playerPositions={playerPositions}
-          />
-          <HexOverlayView
-            width={mapWidth}
-            reachableCells={reachableCellsList}
-            attackableCells={attackableCells}
-            selectedHex={selectedUnit?.position ?? null}
-          />
-          <GameEngineView
-            playerUnits={playerUnits}
-            enemyUnits={enemyUnits}
-            selectedUnitId={selectedUnitId}
-            reachableCells={reachableCellsList}
-            attackableEnemyIds={attackableEnemyIds}
-            isExternalAnimating={isAnimating}
-            gridRef={gridRef}
-            mapWidth={mapWidth}
-            showSupplyLine={!!missionMetadata?.baseLocations}
-            onSelectionChange={handleSelectionChange}
-            onMoveComplete={handleMoveComplete}
-            onAttackEnemy={handleAttackEnemy}
-          />
-          {showMissionStart && (
-            <MissionStartOverlay
+      {/* Map section: flex:1 wrapper — bottom panels overlay the map so its height never changes */}
+      <View style={styles.mapSection}>
+        <View style={[styles.mapWrap, { paddingHorizontal: 8 }]}>
+          <View style={{ width: mapWidth, height: mapHeight, overflow: 'hidden' }}>
+            <HexMapView
+              width={mapWidth}
+              showFog={true}
+              showThreat={false}
               accent={C.amber}
-              onComplete={() => setShowMissionStart(false)}
+              preset="都市部 / URBAN"
+              showUnits={false}
+              showOverlays={false}
+              playerPositions={playerPositions}
             />
+            <HexOverlayView
+              width={mapWidth}
+              reachableCells={reachableCellsList}
+              attackableCells={attackableCells}
+              selectedHex={selectedUnit?.position ?? null}
+            />
+            <GameEngineView
+              playerUnits={playerUnits}
+              enemyUnits={enemyUnits}
+              selectedUnitId={selectedUnitId}
+              reachableCells={reachableCellsList}
+              attackableEnemyIds={attackableEnemyIds}
+              isExternalAnimating={isAnimating}
+              gridRef={gridRef}
+              mapWidth={mapWidth}
+              showSupplyLine={!!missionMetadata?.baseLocations}
+              onSelectionChange={handleSelectionChange}
+              onMoveComplete={handleMoveComplete}
+              onAttackEnemy={handleAttackEnemy}
+            />
+            {showMissionStart && (
+              <MissionStartOverlay
+                accent={C.amber}
+                onComplete={() => setShowMissionStart(false)}
+              />
+            )}
+          </View>
+        </View>
+
+        {/* Bottom overlay: banners + unit panel are absolutely positioned so they never shift the map */}
+        <View style={styles.bottomOverlay} pointerEvents="box-none">
+          {actionPhase === 'attack_ready' && (
+            <View style={styles.attackBanner}>
+              <Text style={styles.attackBannerText}>⚔ 攻撃フェーズ · 敵ユニットをタップして攻撃</Text>
+            </View>
           )}
-        </View>
-      </View>
-
-      {/* Attack phase banner */}
-      {actionPhase === 'attack_ready' && (
-        <View style={styles.attackBanner}>
-          <Text style={styles.attackBannerText}>⚔ 攻撃フェーズ · 敵ユニットをタップして攻撃</Text>
-        </View>
-      )}
-
-      {/* Substitution mode banner */}
-      {isSubstitutionMode && (
-        <View style={styles.subBanner}>
-          <Text style={styles.subBannerText}>↔ 交代フェーズ · 交代する自軍ユニットをタップ</Text>
-        </View>
-      )}
-
-      {/* Unit panel / combat result */}
-      <View style={styles.unitPanel}>
+          {isSubstitutionMode && (
+            <View style={styles.subBanner}>
+              <Text style={styles.subBannerText}>↔ 交代フェーズ · 交代する自軍ユニットをタップ</Text>
+            </View>
+          )}
+          <View style={styles.unitPanel}>
         {combatEvent ? (
           <TacBracket
             label={`COMBAT · ${combatEvent.side === 'player' ? '自軍攻撃' : '敵軍攻撃'}`}
@@ -664,6 +662,8 @@ export default function TacticsScreen() {
             <Text style={styles.noSelectionText}>タップしてユニットを選択</Text>
           </TacBracket>
         )}
+          </View>
+        </View>
       </View>
 
       {/* Reserve panel (常に表示, 仕様書 10.6) */}
@@ -820,12 +820,21 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: C.amber,
   },
+  mapSection: {
+    flex: 1,
+  },
   mapWrap: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingTop: 8,
     paddingBottom: 4,
+  },
+  bottomOverlay: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
   },
   attackBanner: {
     marginHorizontal: 12,

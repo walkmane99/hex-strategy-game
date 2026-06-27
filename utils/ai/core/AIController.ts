@@ -143,7 +143,13 @@ function toUnitAction(best: ActionCandidate, planningGrid: MapCell[][]): UnitAct
   }
 
   if (best.type === 'useItem' && best.itemId) {
-    return { unitId: unit.id, type: 'useItem', itemId: best.itemId };
+    return {
+      unitId: unit.id,
+      type: 'useItem',
+      itemId: best.itemId,
+      targetUnit: best.targetUnit,
+      targetTile: best.targetTile,
+    };
   }
 
   if (best.type === 'useSkill' && best.skillId) {

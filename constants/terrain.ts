@@ -1,69 +1,34 @@
+import { TERRAIN } from '@/data/balance';
 import { TerrainConfig, TerrainType } from '@/types/map';
 
+// Shim: re-exports TERRAIN_CONFIG in the shape expected by existing game code (TerrainConfig).
+// Field mapping: scoutBonus→sightBonus, blocksSight→sightBlocker, hidesUnits→reducesDetection
+function toTerrainConfig(
+  key: TerrainType,
+  t: typeof TERRAIN[TerrainType],
+): TerrainConfig {
+  return {
+    type:             key,
+    nameJa:           t.nameJa,
+    defenseBonus:     t.defenseBonus,
+    moveCost:         t.moveCost,
+    sightBlocker:     t.blocksSight,
+    reducesDetection: t.hidesUnits,
+    sightBonus:       t.scoutBonus,
+    passableBy:       t.passable ? 'all' : 'none',
+  };
+}
+
 export const TERRAIN_CONFIG: Record<TerrainType, TerrainConfig> = {
-  plain: {
-    type: 'plain',
-    nameJa: '平地',
-    defenseBonus: 0,
-    moveCost: 1,
-    sightBlocker: false,
-    reducesDetection: false,
-    sightBonus: 0,
-    passableBy: 'all',
-  },
-  highland: {
-    type: 'highland',
-    nameJa: '高地',
-    defenseBonus: 3,
-    moveCost: 2,
-    sightBlocker: false,
-    reducesDetection: false,
-    sightBonus: 1,
-    passableBy: 'all',
-  },
-  forest: {
-    type: 'forest',
-    nameJa: '森林',
-    defenseBonus: 2,
-    moveCost: 2,
-    sightBlocker: false,
-    reducesDetection: true,
-    sightBonus: 0,
-    passableBy: 'all',
-  },
-  water: {
-    type: 'water',
-    nameJa: '水場',
-    defenseBonus: -1,
-    moveCost: 3,
-    sightBlocker: false,
-    reducesDetection: false,
-    sightBonus: 0,
-    passableBy: 'none', // 特定ユニットのみ（将来拡張）
-  },
-  building: {
-    type: 'building',
-    nameJa: '建物',
-    defenseBonus: 4,
-    moveCost: 1,
-    sightBlocker: true,
-    reducesDetection: false,
-    sightBonus: 0,
-    passableBy: 'all',
-  },
-  rubble: {
-    type: 'rubble',
-    nameJa: '瓦礫',
-    defenseBonus: 1,
-    moveCost: 2,
-    sightBlocker: false,
-    reducesDetection: false,
-    sightBonus: 0,
-    passableBy: 'all',
-  },
+  plain:    toTerrainConfig('plain',    TERRAIN.plain),
+  highland: toTerrainConfig('highland', TERRAIN.highland),
+  forest:   toTerrainConfig('forest',   TERRAIN.forest),
+  water:    toTerrainConfig('water',    TERRAIN.water),
+  building: toTerrainConfig('building', TERRAIN.building),
+  rubble:   toTerrainConfig('rubble',   TERRAIN.rubble),
 };
 
-// 地形の表示カラー
+// Display colours — not a balance value; kept as-is.
 export const TERRAIN_COLORS: Record<TerrainType, string> = {
   plain:    '#8DB87A',
   highland: '#A0896B',
